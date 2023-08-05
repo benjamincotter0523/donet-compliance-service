@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Microsoft.Extensions.DependencyInjection.Test;
 
-public class AcceptanceTest
+public partial class AcceptanceTest
 {
     [Fact]
     public async Task CanAddAndActivateSingletonAsync()
@@ -26,6 +26,8 @@ public class AcceptanceTest
                 .AddActivatedSingleton<IFakeService, FakeService>())
             .StartAsync();
 
+        Assert.Equal(1, instanceCount.Counter);
+
         var service = host.Services.GetService<IFakeService>();
         await host.StopAsync();
 
@@ -34,7 +36,7 @@ public class AcceptanceTest
     }
 
     [Fact]
-    public async Task SouldIgnoreComponent_WhenNoAutoStartAsync()
+    public async Task ShouldIgnoreComponent_WhenNoAutoStartAsync()
     {
         var instanceCount = new InstanceCreatingCounter();
         Assert.Equal(0, instanceCount.Counter);
@@ -64,9 +66,9 @@ public class AcceptanceTest
             .ConfigureServices(services => services.AddSingleton<IFakeServiceCounter>(childCount)
                 .AddSingleton<IFactoryServiceCounter>(parentCount)
                 .AddActivatedSingleton(typeof(IFakeService), typeof(FakeService))
-                .AddActivatedSingleton<IFactoryService, FactoryService>(_ =>
+                .AddActivatedSingleton<IFactoryService, FactoryService>(sp =>
                 {
-                    return new FactoryService(_.GetService<IFakeService>()!, _.GetService<IFactoryServiceCounter>()!);
+                    return new FactoryService(sp.GetService<IFakeService>()!, sp.GetService<IFactoryServiceCounter>()!);
                 }))
             .StartAsync();
         await host.StopAsync();
@@ -174,7 +176,7 @@ public class AcceptanceTest
                 .AddSingleton<IFakeServiceCounter>(counter)
                 .AddSingleton<IAnotherFakeServiceCounter>(anotherFakeServiceCount)
                 .AddActivatedSingleton<FakeService>()
-                .AddActivatedSingleton(_ => new AnotherFakeService(_.GetService<IAnotherFakeServiceCounter>()!)))
+                .AddActivatedSingleton(sp => new AnotherFakeService(sp.GetService<IAnotherFakeServiceCounter>()!)))
             .StartAsync();
         await host.StopAsync();
 
@@ -193,7 +195,7 @@ public class AcceptanceTest
                 .AddSingleton<IFakeServiceCounter>(counter)
                 .AddSingleton<IAnotherFakeServiceCounter>(anotherFakeServiceCount)
                 .AddActivatedSingleton(typeof(FakeService))
-                .AddActivatedSingleton(typeof(AnotherFakeService), _ => new AnotherFakeService(_.GetService<IAnotherFakeServiceCounter>()!)))
+                .AddActivatedSingleton(typeof(AnotherFakeService), sp => new AnotherFakeService(sp.GetService<IAnotherFakeServiceCounter>()!)))
             .StartAsync();
         await host.StopAsync();
 
@@ -231,7 +233,7 @@ public class AcceptanceTest
                     .AddSingleton<FakeService>()
                     .AddSingleton<AnotherFakeService>();
                 services.TryAddActivatedSingleton(typeof(FakeService));
-                services.TryAddActivatedSingleton(typeof(AnotherFakeService), _ => new AnotherFakeService(_.GetService<IAnotherFakeServiceCounter>()!));
+                services.TryAddActivatedSingleton(typeof(AnotherFakeService), sp => new AnotherFakeService(sp.GetService<IAnotherFakeServiceCounter>()!));
             })
             .StartAsync();
         await host.StopAsync();
@@ -255,7 +257,7 @@ public class AcceptanceTest
                     .AddSingleton<FakeService>()
                     .AddSingleton<AnotherFakeService>();
                 services.TryAddActivatedSingleton<FakeService>();
-                services.TryAddActivatedSingleton(_ => new AnotherFakeService(_.GetService<IAnotherFakeServiceCounter>()!));
+                services.TryAddActivatedSingleton(sp => new AnotherFakeService(sp.GetService<IAnotherFakeServiceCounter>()!));
             })
             .StartAsync();
         await host.StopAsync();
@@ -308,7 +310,6 @@ public class AcceptanceTest
         Assert.Equal(0, anotherFakeServiceCount.Counter);
     }
 
-    // ------------------------------------------------------------------------------
     [Fact]
     public async Task CanActivateSingletonAsync()
     {
@@ -319,7 +320,7 @@ public class AcceptanceTest
             .ConfigureServices(services => services
                 .AddSingleton<IFakeServiceCounter>(instanceCount)
                 .AddSingleton<IFakeService, FakeService>()
-                .Activate<IFakeService>())
+                .ActivateSingleton<IFakeService>())
             .StartAsync();
         await host.StopAsync();
 
@@ -335,7 +336,7 @@ public class AcceptanceTest
     public async Task ActivationOfNotRegisteredType_ThrowsExceptionAsync()
     {
         using var host = FakeHost.CreateBuilder()
-            .ConfigureServices(services => services.Activate<IFakeService>())
+            .ConfigureServices(services => services.ActivateSingleton<IFakeService>())
             .Build();
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => host.StartAsync());
@@ -353,8 +354,8 @@ public class AcceptanceTest
             .ConfigureServices(services => services
                 .AddSingleton<IFakeServiceCounter>(fakeServiceCount)
                 .AddSingleton<IFakeMultipleCounter>(fakeFactoryCount)
-                .AddSingleton<IFakeService, FakeService>().Activate(typeof(IFakeService))
-                .AddSingleton<IFakeService, FakeOneMultipleService>().Activate(typeof(IFakeService)))
+                .AddSingleton<IFakeService, FakeService>().ActivateSingleton(typeof(IFakeService))
+                .AddSingleton<IFakeService, FakeOneMultipleService>().ActivateSingleton(typeof(IFakeService)))
             .StartAsync();
         await host.StopAsync();
 
@@ -372,8 +373,8 @@ public class AcceptanceTest
             .ConfigureServices(services => services
                 .AddSingleton<IFakeServiceCounter>(fakeServiceCount)
                 .AddSingleton<IFakeMultipleCounter>(fakeFactoryCount)
-                .AddSingleton<IFakeService, FakeService>().Activate<IFakeService>()
-                .AddSingleton<IFakeService, FakeOneMultipleService>().Activate<IFakeService>())
+                .AddSingleton<IFakeService, FakeService>().ActivateSingleton<IFakeService>()
+                .AddSingleton<IFakeService, FakeOneMultipleService>().ActivateSingleton<IFakeService>())
             .StartAsync();
         await host.StopAsync();
 
@@ -393,7 +394,7 @@ public class AcceptanceTest
                 .AddSingleton<IFakeMultipleCounter>(fakeFactoryCount)
                 .AddSingleton<IFakeService, FakeService>()
                 .AddSingleton<IFakeService, FakeOneMultipleService>()
-                .Activate<IEnumerable<IFakeService>>())
+                .ActivateSingleton<IEnumerable<IFakeService>>())
             .StartAsync();
         await host.StopAsync();
 
@@ -414,8 +415,8 @@ public class AcceptanceTest
                 .AddTransient<PocoClass, PocoClass>()
                 .AddSingleton(typeof(IFakeOpenGenericService<PocoClass>), typeof(FakeService))
                 .AddSingleton(typeof(IFakeOpenGenericService<>), typeof(FakeOpenGenericService<>))
-                .Activate<IEnumerable<IFakeOpenGenericService<PocoClass>>>()
-                .Activate<IFakeOpenGenericService<DifferentPocoClass>>())
+                .ActivateSingleton<IEnumerable<IFakeOpenGenericService<PocoClass>>>()
+                .ActivateSingleton<IFakeOpenGenericService<DifferentPocoClass>>())
             .StartAsync();
         await host.StopAsync();
 
@@ -436,7 +437,7 @@ public class AcceptanceTest
                 .AddTransient<PocoClass, PocoClass>()
                 .AddSingleton(typeof(IFakeOpenGenericService<PocoClass>), typeof(FakeService))
                 .AddSingleton<IFakeOpenGenericService<PocoClass>, FakeOpenGenericService<PocoClass>>()
-                .Activate<IEnumerable<IFakeOpenGenericService<PocoClass>>>())
+                .ActivateSingleton<IEnumerable<IFakeOpenGenericService<PocoClass>>>())
             .StartAsync();
         await host.StopAsync();
 
