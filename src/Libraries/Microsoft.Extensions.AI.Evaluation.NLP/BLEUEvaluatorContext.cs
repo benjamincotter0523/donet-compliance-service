@@ -24,10 +24,10 @@ public sealed class BLEUEvaluatorContext : EvaluationContext
     /// Gets the unique <see cref="EvaluationContext.Name"/> that is used for
     /// <see cref="BLEUEvaluatorContext"/>.
     /// </summary>
-    public static string BLEUContextName => "BLEU Context";
+    public static string ReferencesContextName => "References (BLEU)";
 
     /// <summary>
-    /// Gets the reference responses against which the provided model response will be scored.
+    /// Gets the references against which the provided response will be scored.
     /// </summary>
     /// <remarks>
     /// The <see cref="BLEUEvaluator"/> measures the degree to which the response being evaluated is similar to
@@ -41,8 +41,8 @@ public sealed class BLEUEvaluatorContext : EvaluationContext
     /// <param name="references">
     /// The reference responses against which the response that is being evaluated is compared.
     /// </param>
-    public BLEUEvaluatorContext(params string[] references)
-        : this(references as IEnumerable<string>)
+    public BLEUEvaluatorContext(IEnumerable<string> references)
+        : this(references.ToArray())
     {
     }
 
@@ -52,11 +52,11 @@ public sealed class BLEUEvaluatorContext : EvaluationContext
     /// <param name="references">
     /// The reference responses against which the response that is being evaluated is compared.
     /// </param>
-    public BLEUEvaluatorContext(IEnumerable<string> references)
+    public BLEUEvaluatorContext(params string[] references)
         : base(
-            name: BLEUContextName,
+            name: ReferencesContextName,
             contents: [.. references.Select(c => new TextContent(c))])
     {
-        References = [.. references];
+        References = references;
     }
 }
